@@ -1,0 +1,88 @@
+/* Merpati Express — overlay screens and layout. The 3D view and the HUD
+   are canvases; everything else is a centred card over them. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0a1622;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+#gl, #hud {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#hud { pointer-events: none; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 16, 28, 0.45);
+  z-index: 10;
+}
+.card {
+  background: rgba(10, 26, 42, 0.88);
+  border: 1px solid rgba(140, 200, 255, 0.5);
+  border-radius: 16px;
+  padding: 28px 36px;
+  max-width: 560px;
+  text-align: center;
+  color: #eaf4ff;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+}
+.card h1 {
+  margin: 0 0 8px;
+  font-size: 34px;
+  letter-spacing: 3px;
+  color: #ffd34d;
+}
+.tagline { margin: 0 0 18px; font-size: 15px; color: #cfe8ff; }
+.blurb { margin: 14px 0; font-size: 14px; color: #9fc6e8; min-height: 20px; }
+.controls { font-size: 13px; color: #cfe8ff; line-height: 1.7; }
+.tips { font-size: 12.5px; color: #8fb4d4; line-height: 1.6; }
+.missions { display: flex; gap: 10px; justify-content: center; margin: 6px 0 4px; }
+.missions button {
+  background: rgba(127, 208, 255, 0.12);
+  border: 1px solid rgba(127, 208, 255, 0.5);
+  color: #eaf4ff;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.missions button.picked {
+  background: #ffd34d;
+  border-color: #ffd34d;
+  color: #1a2a3a;
+  font-weight: 700;
+}
+.big {
+  background: #ff5a3c;
+  border: none;
+  color: #fff;
+  border-radius: 12px;
+  padding: 14px 34px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 8px;
+}
+.big:hover { background: #ff6f52; }
+.ghost {
+  background: transparent;
+  border: 1px solid rgba(207, 232, 255, 0.6);
+  color: #cfe8ff;
+  border-radius: 12px;
+  padding: 10px 22px;
+  font-size: 14px;
+  cursor: pointer;
+  margin-top: 10px;
+  margin-left: 8px;
+}

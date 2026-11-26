@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merpati Express — Island Run</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+
+<div id="title-screen" class="overlay">
+  <div class="card">
+    <h1>MERPATI EXPRESS</h1>
+    <p class="tagline">Island Run — a little red-and-white hopper, three island sorties, one brave pilot: you.</p>
+    <div class="missions">
+      <button data-mission="0" class="picked">1 · Ring Run</button>
+      <button data-mission="1">2 · Island Hop</button>
+      <button data-mission="2">3 · Storm Courier</button>
+    </div>
+    <p id="mission-blurb" class="blurb">Thread all 8 golden rings over the islands, then bring her home.</p>
+    <button id="fly-button" class="big">Take off ✈</button>
+    <p class="controls">↑↓ pitch &nbsp;·&nbsp; ←→ bank &nbsp;·&nbsp; W/S throttle &nbsp;·&nbsp; Space brake<br>
+    C cockpit camera &nbsp;·&nbsp; P pause &nbsp;·&nbsp; R restart &nbsp;·&nbsp; M mute</p>
+    <p class="tips">Watch your speed: below 94 km/h the wing stalls. Land wings-level,
+    slow, on a runway — or anywhere flat if you must. Fuel is finite.</p>
+  </div>
+</div>
+
+<div id="pause-screen" class="overlay" style="display:none">
+  <div class="card">
+    <h1>Paused</h1>
+    <p class="tagline">The Merpati is holding her breath.</p>
+    <button id="resume-button" class="big">Resume flying</button>
+  </div>
+</div>
+
+<div id="end-screen" class="overlay" style="display:none">
+  <div class="card">
+    <h1 id="end-title">Crashed</h1>
+    <p id="end-detail" class="tagline"></p>
+    <p id="end-score" class="blurb"></p>
+    <button id="retry-button" class="big">Fly again</button>
+    <button id="title-button" class="ghost">Back to title</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
