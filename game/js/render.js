@@ -37,7 +37,9 @@ uniform vec3 uFogColor;
 void main() {
   float lambert = max(dot(normalize(vNormal), normalize(uSunDir)), 0.0);
   vec3 lit = vColor * (0.5 + 0.5 * lambert);
-  float fog = smoothstep(500.0, 2600.0, vDist);
+  // Fog starts far out so distant islands stay recognisable instead of
+  // washing into pale ghosts a kilometre away.
+  float fog = smoothstep(1000.0, 3800.0, vDist);
   gl_FragColor = vec4(mix(lit, uFogColor, fog), 1.0);
 }`;
 
@@ -96,12 +98,14 @@ export class Renderer {
 
   // Snap the chase camera behind the plane (used when a mission starts or
   // a screenshot scene is staged, so the first frame is already framed).
+  // Close and a touch to the side: a three-quarter rear view, so the red
+  // nose and the glass canopy read and the Merpati fills the frame.
   snapCamera(flight) {
     const b = this.basis(flight);
     this.chasePos = [
-      flight.pos[0] - b.fwd[0] * 24 + b.up[0] * 7.5,
-      flight.pos[1] - b.fwd[1] * 24 + b.up[1] * 7.5,
-      flight.pos[2] - b.fwd[2] * 24 + b.up[2] * 7.5,
+      flight.pos[0] - b.fwd[0] * 17 + b.up[0] * 5.5 + b.right[0] * 3.5,
+      flight.pos[1] - b.fwd[1] * 17 + b.up[1] * 5.5 + b.right[1] * 3.5,
+      flight.pos[2] - b.fwd[2] * 17 + b.up[2] * 5.5 + b.right[2] * 3.5,
     ];
   }
 
@@ -171,7 +175,7 @@ export class Renderer {
     const dt = opts.dt;
     const w = this.canvas.width, h = this.canvas.height;
     gl.viewport(0, 0, w, h);
-    gl.clearColor(0.55, 0.78, 0.94, 1);
+    gl.clearColor(0.50, 0.73, 0.92, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     const proj = mat4Perspective((62 * Math.PI) / 180, w / h, 0.5, 6000);
@@ -179,18 +183,14 @@ export class Renderer {
     let eye, target, upVec;
 
     if (opts.camera === 'cockpit') {
-      // Sit just ahead of the canopy, high enough to see over the nose:
-      // the red nose cone reads at the bottom of the frame and nothing
-      // of the airframe blocks the view. The propeller is hidden in this
-      // view: it would sweep the lens.
-      // Sit just ahead of the canopy, high enough to see clean over the
-      // airframe: the volcano and the ring fill the frame, the lit
-      // instruments carry the cockpit feel. The propeller is hidden in
-      // this view: it would sweep the lens.
+      // Sit low over the canopy so the red nose cone reads at the bottom
+      // of the frame: the eye is just above the glass dome, close enough
+      // that the nose tip (4.8 m ahead) sits inside the field of view.
+      // The propeller is hidden in this view: it would sweep the lens.
       eye = [
-        flight.pos[0] + b.fwd[0] * 2.0 + b.up[0] * 1.9,
-        flight.pos[1] + b.fwd[1] * 2.0 + b.up[1] * 1.9,
-        flight.pos[2] + b.fwd[2] * 2.0 + b.up[2] * 1.9,
+        flight.pos[0] + b.fwd[0] * 1.2 + b.up[0] * 1.5,
+        flight.pos[1] + b.fwd[1] * 1.2 + b.up[1] * 1.5,
+        flight.pos[2] + b.fwd[2] * 1.2 + b.up[2] * 1.5,
       ];
       target = [
         flight.pos[0] + b.fwd[0] * 60,
@@ -201,9 +201,9 @@ export class Renderer {
     } else {
       // Chase: hover behind and above, easing toward the plane.
       const want = [
-        flight.pos[0] - b.fwd[0] * 24 + b.up[0] * 7.5,
-        flight.pos[1] - b.fwd[1] * 24 + b.up[1] * 7.5,
-        flight.pos[2] - b.fwd[2] * 24 + b.up[2] * 7.5,
+        flight.pos[0] - b.fwd[0] * 17 + b.up[0] * 5.5 + b.right[0] * 3.5,
+        flight.pos[1] - b.fwd[1] * 17 + b.up[1] * 5.5 + b.right[1] * 3.5,
+        flight.pos[2] - b.fwd[2] * 17 + b.up[2] * 5.5 + b.right[2] * 3.5,
       ];
       const k = 1 - Math.exp(-4.5 * dt);
       this.chasePos = [
@@ -214,9 +214,9 @@ export class Renderer {
       if (this.chasePos[1] < 3) this.chasePos[1] = 3;
       eye = this.chasePos;
       target = [
-        flight.pos[0] + b.fwd[0] * 14,
-        flight.pos[1] + b.fwd[1] * 14,
-        flight.pos[2] + b.fwd[2] * 14,
+        flight.pos[0] + b.fwd[0] * 18,
+        flight.pos[1] + b.fwd[1] * 18,
+        flight.pos[2] + b.fwd[2] * 18,
       ];
       // Roll the camera a little with the plane, never all the way.
       upVec = [
@@ -230,7 +230,7 @@ export class Renderer {
     gl.uniformMatrix4fv(this.loc.view, false, view);
     gl.uniformMatrix4fv(this.loc.proj, false, proj);
     gl.uniform3f(this.loc.sunDir, -0.45, 0.8, 0.3);
-    gl.uniform3f(this.loc.fogColor, 0.72, 0.84, 0.94);
+    gl.uniform3f(this.loc.fogColor, 0.68, 0.80, 0.92);
 
     const ident = mat4Identity();
     this.drawMesh(world.terrain, ident);

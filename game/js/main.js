@@ -33,6 +33,7 @@ let time = 0;
 let lastTs = 0;
 let crashReason = '';
 let shotMode = null;
+let shotFreeze = false; // staged screenshots: hold the pose, no physics
 
 const keys = new Set();
 const $ = (id) => document.getElementById(id);
@@ -56,43 +57,52 @@ function startMission(index) {
   resetFlight(flight, mission.def);
   mission.started = true;
   mission.message = mission.def.blurb;
-  mission.messageUntil = time + 3.5;
+  mission.messageUntil = time + 2.8;
   renderer.snapCamera(flight);
   setScreen('playing');
   audio.ensure();
 }
 
 // Staged scenes for the screenshots: the real game running, the plane
-// placed mid-flight so every shot shows the game at its best.
+// placed mid-flight so every shot shows the game at its best. Physics is
+// frozen for the photo (shotFreeze): the pose, the camera and the HUD are
+// exactly what a pilot sees mid-flight, held still so the frame can be
+// composed — and the mission toast is hidden, so no text covers the scene.
 function applyShot(n) {
   shotMode = n;
+  shotFreeze = true;
   startMission(0);
+  mission.message = '';
+  mission.messageUntil = 0;
   const f = flight;
   if (n === 1) {
     // Cover: chase view, rings ahead over the main island.
-    f.pos = [0, 82, 620]; f.yaw = 0.08; f.pitch = 0.02; f.roll = 0.1;
+    f.pos = [0, 90, 620]; f.yaw = 0.08; f.pitch = 0.02; f.roll = 0.1;
     f.speed = 58; f.throttle = 0.68; f.airborne = true; f.onGround = false;
     mission.ringIndex = 0; mission.elapsed = 41; mission.score = 150;
     camera = 'chase';
   } else if (n === 2) {
-    // Cockpit: instruments lit, a golden ring and the volcano dead ahead.
-    f.pos = [750, 130, -350]; f.yaw = 2.52; f.pitch = -0.06; f.roll = 0.1;
+    // Cockpit: instruments lit, the next golden ring dead ahead and the
+    // smoking volcano behind it — plane, ring and volcano on one line.
+    f.pos = [1250, 130, 300]; f.yaw = 3.14159; f.pitch = -0.04; f.roll = 0.05;
     f.speed = 62; f.throttle = 0.72; f.airborne = true; f.onGround = false;
     mission.ringIndex = 3; mission.ringsPassed = 3; mission.elapsed = 150; mission.score = 600;
     camera = 'cockpit';
   } else if (n === 3) {
     // Low pass down the runway, town and tower on the right. The plane
     // starts right over the runway centre (flat ground 4.5 m) so it
-    // cannot clip the hills that ring the strip.
+    // cannot clip the hills that ring the strip. The next ring is the
+    // first one, dead ahead past the runway end.
     f.pos = [0, 25, 480]; f.yaw = 0; f.pitch = 0.02; f.roll = 0.06;
     f.speed = 52; f.throttle = 0.6; f.airborne = true; f.onGround = false;
-    mission.ringIndex = 7; mission.ringsPassed = 7; mission.elapsed = 210; mission.score = 1250;
+    mission.ringIndex = 0; mission.ringsPassed = 0; mission.elapsed = 210; mission.score = 1250;
     camera = 'chase';
   } else {
-    // Banking turn toward the volcano island, rings strung across the sea.
-    f.pos = [760, 165, -420]; f.yaw = 2.5; f.pitch = 0.05; f.roll = 0.55;
-    f.speed = 66; f.throttle = 0.75; f.airborne = true; f.onGround = false;
-    mission.ringIndex = 3; mission.ringsPassed = 3; mission.elapsed = 150; mission.score = 600;
+    // Banking turn over the town, the lighthouse islet and the next ring
+    // ahead: the bank reads in the horizon gauge and in the airframe.
+    f.pos = [300, 120, 700]; f.yaw = 1.17; f.pitch = 0.04; f.roll = 0.5;
+    f.speed = 62; f.throttle = 0.7; f.airborne = true; f.onGround = false;
+    mission.ringIndex = 1; mission.ringsPassed = 1; mission.elapsed = 95; mission.score = 320;
     camera = 'chase';
   }
   renderer.snapCamera(f);
@@ -128,7 +138,7 @@ function frame(ts) {
   lastTs = ts;
   time += dt;
 
-  if (state === 'playing') {
+  if (state === 'playing' && !shotFreeze) {
     const ev = stepFlight(flight, readInput(), dt);
     const mev = updateMission(mission, flight, dt, time);
     if (ev === 'takeoff') {
@@ -138,7 +148,10 @@ function frame(ts) {
     if (ev === 'touchdown') {
       audio.thud(false);
       if (flight.lastTouchdown) {
-        mission.score += flight.lastTouchdown.quality === 'perfect' ? 120 : 40;
+        const perfect = flight.lastTouchdown.quality === 'perfect';
+        mission.score += perfect ? 120 : 40;
+        mission.message = perfect ? 'Perfect landing! +120' : 'Wheels down — nice and smooth.';
+        mission.messageUntil = time + 2.5;
       }
     }
     if (ev === 'rough') audio.thud(true);
@@ -164,7 +177,7 @@ function frame(ts) {
 
   renderer.draw(world, aircraft, flight, mission, { dt, time, camera });
   if (state !== 'title') {
-    hud.draw(flight, mission, glCanvas.width, glCanvas.height, time);
+    hud.draw(flight, mission, glCanvas.width, glCanvas.height, time, camera);
   }
 }
 
@@ -220,6 +233,15 @@ $('title-button').addEventListener('click', () => {
   setScreen('title');
 });
 glCanvas.addEventListener('click', () => audio.ensure());
+
+// Test hook: live flight and mission state for automated playtests.
+// (Read-only view; the game itself never calls it.)
+window.__merpati = {
+  get flight() { return flight; },
+  get mission() { return mission; },
+  get state() { return state; },
+  get camera() { return camera; },
+};
 
 // Boot: a ?shot= param jumps straight into a staged mid-flight scene.
 const shot = new URLSearchParams(window.location.search).get('shot');

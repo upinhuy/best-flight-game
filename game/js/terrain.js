@@ -48,12 +48,15 @@ function flatNear(x, z, cx, cz, radius) {
 export function groundHeight(x, z) {
   const half = WORLD_SIZE / 2;
   const edge = smoothstep(half, half * 0.72, Math.max(Math.abs(x), Math.abs(z)));
-  let h = 14 + fbm(x * 0.004, z * 0.004) * 26;
-  h += islandBump(x, z, 0, 420, 1150, 46);        // main island (runway)
-  h += islandBump(x, z, -1150, -900, 780, 60);   // west island (short strip)
-  h += islandBump(x, z, 1250, -1050, 700, 150);  // volcano island
-  h += islandBump(x, z, 1350, 1150, 620, 26);    // north-east islet
-  h += islandBump(x, z, -1500, 1250, 520, 20);   // south-west islet
+  // Rolling base high enough that the islands read as broad land with real
+  // beaches, not thin ridges poking out of the sea: most open ground sits
+  // 4-24 m up, so the sea shows in the channels and around the coast.
+  let h = 10 + fbm(x * 0.004, z * 0.004) * 14;
+  h += islandBump(x, z, 0, 420, 1150, 70);        // main island (runway)
+  h += islandBump(x, z, -1150, -900, 780, 80);   // west island (short strip)
+  h += islandBump(x, z, 1250, -1050, 700, 170);  // volcano island
+  h += islandBump(x, z, 1350, 1150, 620, 40);    // north-east islet
+  h += islandBump(x, z, -1500, 1250, 520, 30);   // south-west islet
   h *= edge;
   // Flatten the two landing areas so a touchdown reads as a landing, not a crash.
   const fr = flatNear(x, z, RUNWAY.x, RUNWAY.z, 420);
@@ -67,12 +70,12 @@ const GRASS = [0.32, 0.62, 0.26];
 const GRASS_DRY = [0.55, 0.62, 0.28];
 const SAND = [0.87, 0.78, 0.55];
 const ROCK = [0.45, 0.42, 0.40];
-const SEA = [0.10, 0.42, 0.62];
+const SEA = [0.05, 0.30, 0.55];
 const RUNWAY_GREY = [0.22, 0.23, 0.25];
 const RUNWAY_LINE = [0.92, 0.92, 0.85];
 
 function terrainColor(x, z, h) {
-  if (h < 6.5) return SAND;
+  if (h < 7) return SAND;
   if (h > 95) return ROCK;
   const n = fbm(x * 0.02 + 7, z * 0.02 - 3) * 0.5 + 0.5;
   return [
@@ -99,10 +102,15 @@ export function buildTerrainMesh() {
       const a = [x0, h00, z0], b = [x1, h10, z0], d = [x1, h11, z1], e = [x0, h01, z1];
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
       const vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2];
-      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      // Normal from v x u (not u x v): the old order pointed DOWN, so the
+      // lambert term was always 0 and the ground shaded at half light.
+      let nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux;
       const l = Math.hypot(nx, ny, nz) || 1;
       nx /= l; ny /= l; nz /= l;
-      for (const p of [a, b, d, a, d, e]) out.push(p[0], p[1], p[2], nx, ny, nz, c[0], c[1], c[2]);
+      // Wound so the front face points UP: the old order (a,b,d / a,d,e)
+      // faced down, so backface culling erased flat ground and the sea
+      // from any camera above it — only slopes facing the camera showed.
+      for (const p of [a, d, b, a, e, d]) out.push(p[0], p[1], p[2], nx, ny, nz, c[0], c[1], c[2]);
     }
   }
   return new Float32Array(out);
@@ -166,11 +174,22 @@ function buildLandmarks() {
   parts.push(buildCylinder(lx, ly + 22, lz, 5, 7, 44, 10, [0.93, 0.93, 0.88]));
   parts.push(buildCylinder(lx, ly + 47, lz, 6.5, 6.5, 6, 10, [0.75, 0.20, 0.18]));
   parts.push(buildSphere(lx, ly + 53, lz, 4.5, 6, 8, [1.0, 0.9, 0.4]));
-  // Volcano cone on the south-east island, with a dark crater cap
-  // sunk into the apex so it reads as a crater, not a hat.
+  // Volcano cone on the south-east island. The crater is a dark bowl SUNK
+  // into the apex (never a disc floating on top), with a glowing lava disc
+  // inside it and a smoke plume rising above — so the mountain reads as a
+  // volcano, not a tent. A smaller shoulder cone breaks the perfect
+  // triangle silhouette on the south-west flank.
   const vx = 1250, vz = -1050, vy = groundHeight(vx, vz);
   parts.push(buildCone(vx, vy - 40, vz, 260, 190, 12, [0.42, 0.38, 0.36]));
-  parts.push(buildCylinder(vx, vy + 146, vz, 34, 44, 6, 12, [0.20, 0.18, 0.17]));
+  parts.push(buildCone(vx - 190, vy - 105, vz + 140, 130, 95, 10, [0.48, 0.44, 0.40]));
+  parts.push(buildCylinder(vx, vy + 138, vz, 30, 38, 8, 12, [0.16, 0.14, 0.13]));
+  parts.push(buildCylinder(vx, vy + 143, vz, 23, 23, 2, 12, [1.0, 0.45, 0.12]));
+  // Smoke plume: grey puffs stacked above the crater, widening as they rise.
+  const smokeY = [vy + 168, vy + 196, vy + 228, vy + 264];
+  const smokeR = [16, 21, 27, 34];
+  for (let i = 0; i < 4; i++) {
+    parts.push(buildSphere(vx + (i % 2 ? 8 : -6), smokeY[i], vz + (i % 2 ? -4 : 7), smokeR[i], 5, 7, [0.82, 0.82, 0.84]));
+  }
   // Palm trees scattered on the main island and the west island.
   for (let i = 0; i < 70; i++) {
     const cx = i < 40 ? -400 + rand() * 900 : -1500 + rand() * 700;

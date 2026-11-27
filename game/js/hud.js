@@ -170,7 +170,40 @@ export class Hud {
     this.text(valueText, x + w + 8, y + h / 2, 12, '#ffffff', 'left', '700');
   }
 
-  draw(f, mission, w, h, now) {
+  // Cockpit dashboard: a dark glass shelf across the bottom of the frame
+  // with lit instruments — digital speed and altitude, the horizon gauge
+  // in the middle, and the red nose tip at the very bottom centre.
+  drawCockpitDashboard(f, w, h) {
+    const c = this.ctx;
+    c.fillStyle = 'rgba(8, 18, 30, 0.85)';
+    c.fillRect(0, h - 128, w, 128);
+    c.strokeStyle = 'rgba(140, 200, 255, 0.45)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(0, h - 128);
+    c.lineTo(w, h - 128);
+    c.stroke();
+    // Red nose tip, bottom centre.
+    c.fillStyle = '#c22a24';
+    c.beginPath();
+    c.moveTo(w / 2 - 30, h);
+    c.lineTo(w / 2 - 12, h - 18);
+    c.lineTo(w / 2 + 12, h - 18);
+    c.lineTo(w / 2 + 30, h);
+    c.closePath();
+    c.fill();
+    // Lit digital readouts: speed left, altitude right.
+    this.text('SPEED', 40, h - 104, 11, '#9fc6e8');
+    this.text(String(Math.round(f.speed * 3.6)), 40, h - 70, 30, '#ffffff', 'left', '700');
+    this.text('km/h', 40, h - 42, 12, '#cfe8ff');
+    this.text('ALT', w - 40, h - 104, 11, '#9fc6e8', 'right');
+    this.text(String(Math.max(0, Math.round(f.pos[1]))), w - 40, h - 70, 30, '#ffffff', 'right', '700');
+    this.text('m', w - 40, h - 42, 12, '#cfe8ff', 'right');
+    // Horizon gauge in the middle of the shelf.
+    this.drawHorizon(w / 2, h - 64, 52, f.pitch, f.roll);
+  }
+
+  draw(f, mission, w, h, now, camera = 'chase') {
     const c = this.ctx;
     c.clearRect(0, 0, w, h);
     const speedKmh = Math.round(f.speed * 3.6);
@@ -179,8 +212,9 @@ export class Hud {
 
     this.drawCompass(headingDeg, w);
 
-    // Mission panel, top-left.
-    this.panel(14, 12, 300, 92);
+    // Mission panel, top-left: name, objective, next-ring distance, wind
+    // and fuel load (the missions differ in both), score and clock.
+    this.panel(14, 12, 300, 108);
     this.text(mission.def.name, 28, 32, 16, '#ffd34d', 'left', '700');
     this.text(missionObjective(mission), 28, 56, 13, '#ffffff');
     const ring = nextRing(mission);
@@ -188,20 +222,30 @@ export class Hud {
       ? `Next ring ${Math.round(Math.hypot(f.pos[0] - ring.x, f.pos[1] - ring.y, f.pos[2] - ring.z))} m`
       : mission.done ? 'Mission complete!' : '—';
     this.text(extra, 28, 78, 12, '#9fc6e8');
+    const wind = mission.def.wind || [0, 0, 0];
+    const windMs = Math.round(Math.hypot(wind[0], wind[2]));
+    this.text(`Wind ${windMs} m/s   •   Fuel load ${mission.def.fuel}%`, 28, 98, 12, '#9fc6e8');
     this.text(`SCORE ${mission.score}`, 300, 32, 15, '#ffffff', 'right', '700');
     const mm = Math.floor(mission.elapsed / 60);
     const ss = Math.floor(mission.elapsed % 60).toString().padStart(2, '0');
     this.text(`${mm}:${ss}`, 300, 56, 13, '#cfe8ff', 'right');
 
-    // Tapes: airspeed left, altitude right.
-    this.drawTape(14, h - 260, 220, speedKmh, 20, 'km/h', (v) => String(Math.round(v)));
-    this.drawTape(w - 88, h - 260, 220, altM, 20, 'm ALT', (v) => String(Math.round(v)));
+    if (camera === 'cockpit') {
+      // Cockpit: the instruments live on a dashboard shelf across the
+      // bottom — lit digital readouts and the horizon gauge on dark glass.
+      this.drawCockpitDashboard(f, w, h);
+    } else {
+      // Tapes: airspeed left, altitude right.
+      this.drawTape(14, h - 260, 220, speedKmh, 20, 'km/h', (v) => String(Math.round(v)));
+      this.drawTape(w - 88, h - 260, 220, altM, 20, 'm ALT', (v) => String(Math.round(v)));
 
-    // Artificial horizon, bottom centre.
-    this.drawHorizon(w / 2, h - 78, 58, f.pitch, f.roll);
+      // Artificial horizon, bottom centre.
+      this.drawHorizon(w / 2, h - 78, 58, f.pitch, f.roll);
+    }
 
-    // Gauges, bottom-right above the altitude tape.
-    const gx = w - 260, gy = h - 118;
+    // Gauges: in cockpit mode they sit on the dashboard shelf, clear of
+    // the altitude readout; in chase mode above the altitude tape.
+    const gx = camera === 'cockpit' ? w - 560 : w - 260, gy = h - 118;
     this.drawBar(gx, gy, 150, 14, f.throttle, '#ff9d2e', 'THR', Math.round(f.throttle * 100) + '%');
     this.drawBar(gx, gy + 34, 150, 14, f.fuel / 100, f.fuel < 25 ? '#ff5a4d' : '#4dd07a', 'FUEL', Math.round(f.fuel) + '%');
     this.drawBar(gx, gy + 68, 150, 14, 1 - f.damage / 100, f.damage > 60 ? '#ff5a4d' : '#7fd0ff', 'HULL', Math.round(100 - f.damage) + '%');
@@ -214,9 +258,15 @@ export class Hud {
       this.text('LOW FUEL — find a runway', w / 2, 110, 16, '#ffd34d', 'center', '700');
     }
 
-    // Transient mission message.
+    // Transient mission message: a small toast pill under the compass,
+    // never big centre text over the scenery.
     if (mission.message && now < mission.messageUntil) {
-      this.text(mission.message, w / 2, h / 2 - 90, 22, '#ffffff', 'center', '700');
+      const msg = mission.message;
+      this.ctx.font = '700 15px system-ui, sans-serif';
+      const tw = this.ctx.measureText(msg).width;
+      const px = w / 2 - tw / 2 - 14, py = 56;
+      this.panel(px, py, tw + 28, 30);
+      this.text(msg, w / 2, py + 15, 15, '#ffffff', 'center', '700');
     }
 
     // Controls hint, bottom-left.

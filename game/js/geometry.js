@@ -118,9 +118,11 @@ export function buildSphere(cx, cy, cz, radius, latSegments, lonSegments, color)
 }
 
 // Flat grid in the XZ plane at height y, for the sea and the runway apron.
+// Wound so the front face points UP: the old order (a,b,c) faced down,
+// so backface culling erased the sea from any camera above it.
 export function buildGrid(x0, z0, x1, z1, y, color) {
   const out = [];
-  pushQuad(out, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], color);
+  pushQuad(out, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], color);
   return new Float32Array(out);
 }
 
